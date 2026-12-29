@@ -400,6 +400,8 @@ return{ok:best.ok,out:out.sort((a,b)=>a.at-b.at).map(({at,...l})=>l)}}
 /* a digit misread in the item number: trust the number we already have when the product clearly matches */
 const big=n=>{const t=fk(n).replace(/ /g,''),o=new Set();for(let i=0;i<t.length-1;i++)o.add(t.slice(i,i+2));return o},alike=(a,b)=>{const x=big(a),y=big(b);if(!x.size||!y.size)return 0;let h=0;for(const v of x)if(y.has(v))h++;return 2*h/(x.size+y.size)};
 function mend(N,store){const P={};for(const b of S.food)if(b.store===store&&!b.demo)for(const l of b.lines)if(l.c)P[l.c]={p:l.p,n:[l.n,nm(l,b)]};const have=new Set(N.map(l=>l.c));for(const l of N){if(P[l.c])continue;const z=Object.entries(P).filter(([c])=>!have.has(c)).map(([c,k])=>{const s=Math.max(...k.n.map(n=>alike(n,l.n))),d=l.c?lev(l.c,c):9,pr=l.p&&Math.abs(k.p-l.p)/k.p;return{c,s,d,ok:l.c?d<=2&&(s>.45||d===1&&pr===0):s>.7&&pr<.35}}).filter(x=>x.ok).sort((a,b)=>a.d-b.d||b.s-a.s);if(z.length&&(!z[1]||z[1].d>z[0].d||z[1].s<z[0].s-.1)){l.c=z[0].c;have.add(l.c);l.chk=1}}}
+/* names and links live only as long as a saved receipt uses them */
+function prune(){const u=new Set(),r=new Set();for(const b of S.food)for(const l of b.lines){u.add(k0(l,b.store));u.add(lk(l,b));if(l.raw)r.add(fk(l.raw));r.add(fk(l.n))}for(const k in S.codes)if(!u.has(k))delete S.codes[k];for(const k in S.same)if(!u.has(k))delete S.same[k];for(const k in S.alias)if(!r.has(k))delete S.alias[k]}
 /* what we already know about a number wins over what was read from the paper */
 function known(l){const k=S.codes[k0(l,g.store)];if(l.c&&k){if(k.n)l.n=k.n;if(k.sz&&!l.sz){l.sz=k.sz;l.u=k.u}}return l}
 function shopBy(cs){let b=null;const by={};for(const x of S.food)if(x.store&&!x.demo)for(const l of x.lines)if(l.c)(by[x.store]??=new Set()).add(l.c);for(const[n,z]of Object.entries(by)){const h=cs.filter(c=>z.has(c)).length;if(h>=3&&h>=cs.length*.2&&(!b||h>b.h))b={n,h}}return b?.n}
@@ -469,13 +471,13 @@ ladd(){g.lines.push(bill0());keep();draw();const e=$('l'+(g.lines.length-1)+'c')
 bdel(){dlg(`<form id="bd"><h2 id="dt">نحذف هذه الفاتورة؟</h2><p>تنحذف أصنافها من المقارنة وما ترجع.</p><button class="btn">احذف</button>${X}</form>`)}});
 document.addEventListener('input',e=>{const t=e.target;if(!g)return;if(t.id==='ftx'){g.txt=t.value;keep()}else if(t.id.startsWith('g-')){g[t.id.slice(2)]=t.value;g.dup=0;keep()}else if(t.dataset.k){const w=t.closest('.ln'),l=g.lines[w.dataset.i];l[t.dataset.k]=t.value;l.chk=0;if(t.dataset.k==='c'&&S.codes[k0(l,g.store)]){known(l);$('l'+w.dataset.i+'n').value=l.n;$('l'+w.dataset.i+'z').value=l.sz;$('l'+w.dataset.i+'u').value=l.u}w.querySelector('summary').innerHTML=lsm(l);keep()}else return;if($('ft'))$('ft').textContent=chkT()});
 document.addEventListener('change',e=>{if(e.target.id==='fbs'){fb=e.target.value;draw()}});
-document.addEventListener('submit',e=>{const i=e.target.id;if(i==='bf')saveBill();if(i==='bd'){S.food=S.food.filter(b=>b.id!==g.id);save();$('dlg').close();go('food');toast('انحذفت الفاتورة')}
+document.addEventListener('submit',e=>{const i=e.target.id;if(i==='bf')saveBill();if(i==='bd'){S.food=S.food.filter(b=>b.id!==g.id);prune();save();$('dlg').close();go('food');toast('انحذفت الفاتورة')}
 if(i==='rn'){const h=location.hash.slice(1),k=fkeys().find(k=>fid(k)===h),n=$('rn-n').value.trim();if(!fk(n))return;let to=k;
 const o=S.food.flatMap(b=>b.lines.map(l=>[lk(l,b),nm(l,b)])).find(x=>x[0]!==k&&fk(x[1])===fk(n));
 if(o){to=o[0];for(const b of S.food)for(const l of b.lines)if(l.c&&lk(l,b)===k)(S.codes[k0(l,b.store)]??={sz:'',u:'kg'}).n=n;for(const x in S.same)if(S.same[x]===k)S.same[x]=to;S.same[k]=to}
 else for(const b of S.food)for(const l of b.lines)if(lk(l,b)===k){if(l.c)(S.codes[k0(l,b.store)]??={sz:'',u:'kg'}).n=n;else{if(l.raw)S.alias[fk(l.raw)]=n;l.n=n;to=k[0]==='#'?k:fk(n)}}
 if(!o&&to!==k)S.alias[k]=n;save();go(fid(to));toast('تحدّث الاسم')}});
-(async()=>{try{init(await rd());ready=1}catch{init();setTimeout(()=>toast('ما قدرنا نفتح التخزين، فأي إضافة ما راح تنحفظ. سكّر التصفح الخاص وجرّب.'),300)}draw();navigator.storage?.persist?.().catch(()=>{})})();
+(async()=>{try{init(await rd());prune();ready=1}catch{init();setTimeout(()=>toast('ما قدرنا نفتح التخزين، فأي إضافة ما راح تنحفظ. سكّر التصفح الخاص وجرّب.'),300)}draw();navigator.storage?.persist?.().catch(()=>{})})();
 if('serviceWorker'in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script></body></html>
